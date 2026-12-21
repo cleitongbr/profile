@@ -331,7 +331,13 @@ img{max-width:100%;display:block}
   const PASTEBIN_URL = 'https://gist.githubusercontent.com/cleitongbr/da288bfe2d722ef68db1c8144a9ce0e2/raw/b3f0ec5896e096e24997abd350d500bb1a232f9c/gistfile1.txt';
 // Lista expandida de proxies CORS públicos (ordem de preferência)
 const PROXIES = [
+  u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u),
+  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
   u => 'https://corsproxy.io/?' + encodeURIComponent(u),
+  u => 'https://thingproxy.freeboard.io/fetch/' + u,
+  u => 'https://cors-anywhere.herokuapp.com/' + u,
+  u => 'https://test.cors.workers.dev/?' + u,
+  u => 'https://cors.eu.org/' + u
 ];
 
 // Função de fetch com timeout
