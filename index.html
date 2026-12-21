@@ -328,18 +328,18 @@ img{max-width:100%;display:block}
   'use strict';
 
   /* ─── CONFIG ─── */
-  const PASTEBIN_URL = 'https://gist.githubusercontent.com/cleitongbr/da288bfe2d722ef68db1c8144a9ce0e2/raw/b3f0ec5896e096e24997abd350d500bb1a232f9c/gistfile1.txt';
+  const PASTEBIN_URL = 'https://gist.githubusercontent.com/cleitongbr/561c2fdbaeae4b35993ea69c75472ba2/raw/258e7cd22817d115f77713968decb3392e9e12fa/gistfile1.txt';
 // Lista expandida de proxies CORS públicos (ordem de preferência)
 const PROXIES = [
-  u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u),
-  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+//  u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u),
+//  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
   u => 'https://corsproxy.io/?' + encodeURIComponent(u),
-  u => 'https://thingproxy.freeboard.io/fetch/' + u,
-  u => 'https://cors-anywhere.herokuapp.com/' + u,
-  u => 'https://test.cors.workers.dev/?' + u,
-  u => 'https://cors.eu.org/' + u
-];
-
+//  u => 'https://thingproxy.freeboard.io/fetch/' + u,
+//  u => 'https://cors-anywhere.herokuapp.com/' + u,
+//  u => 'https://test.cors.workers.dev/?' + u,
+//  u => 'https://cors.eu.org/' + u
+]; 
+// fixing proxy and url updated lasted
 // Função de fetch com timeout
 async function fetchWithTimeout(url, timeout = 8000) {
   const controller = new AbortController();
