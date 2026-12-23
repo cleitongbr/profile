@@ -1,0 +1,48 @@
+<section class="view" id="view-sites">
+  <div class="view__head view__head--row">
+    <div></div>
+    <div class="view__actions">
+<button class="refresh-btn" id="infoBtn" type="button" aria-label="Informações" hidden>
+  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="10"/>
+    <line x1="12" y1="16" x2="12" y2="12"/>
+    <line x1="12" y1="8" x2="12.01" y2="8"/>
+  </svg>
+  <span data-i18n="info">Info</span>
+</button>
+      <button class="refresh-btn" id="refreshSites" type="button" aria-label="Atualizar">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 4v6h-6M1 20v-6h6"/>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="sites-state" id="sitesLoading" hidden>
+    <div class="spinner"></div>
+    <span data-i18n="loading"></span>
+  </div>
+
+  <div class="sites-state sites-state--error" id="sitesError" hidden>
+    <div class="error-icon">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/>
+        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+    </div>
+    <h2 data-i18n="error_title"></h2>
+    <p id="sitesErrorMsg"></p>
+    <code id="sitesErrorDetail"></code>
+    <button class="refresh-btn" id="retrySites">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 4v6h-6M1 20v-6h6"/>
+        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+      </svg>
+      <span data-i18n="refresh">Atualizar</span>
+    </button>
+  </div>
+
+  <div id="sitesContent" hidden></div>
+</section>
