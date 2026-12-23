@@ -143,7 +143,6 @@
     }
   }
 
-  // descriptografa qualquer atributo que comece com "enc:"
   function decryptAttrs(root) {
     const ATTRS = ['href', 'src', 'data-url', 'data-channel', 'data-video'];
     ATTRS.forEach(attr => {
@@ -165,7 +164,6 @@
     });
   }
 
-  // helpers pro dev usar no console
   window.encLink  = (url) => 'enc:' + encryptLink(url);
   window.encLinks = (urls) => urls.map(u => 'enc:' + encryptLink(u));
 
@@ -189,6 +187,92 @@
   let updateDate = null;
   let theme = getCookie('theme') || 'dark';
   let lang  = getCookie('lang')  || 'pt';
+
+  /* ═══════════ TOKEN ROTATIVO (1s, sem reload) ═══════════ */
+  const TOKEN_KEY = 'ct_token';
+  const TOKEN_LEN = 48;
+  const TOKEN_ROTATE_MS = 180;
+
+  let tokenTimer = null;
+  let tokenPaused = false;
+
+  function randomToken(len = TOKEN_LEN) {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    let out = '';
+    if (window.crypto && crypto.getRandomValues) {
+      const arr = new Uint32Array(len);
+      crypto.getRandomValues(arr);
+      for (let i = 0; i < len; i++) out += chars[arr[i] % chars.length];
+    } else {
+      for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return out;
+  }
+
+  function isValidToken(t) {
+    return typeof t === 'string' && t.length === TOKEN_LEN && /^[a-z0-9]+$/.test(t);
+  }
+
+  function currentToken() {
+    return sessionStorage.getItem(TOKEN_KEY) || '';
+  }
+
+  function writeTokenToUrl(token) {
+    const url = new URL(location.href);
+    url.searchParams.set('t', token);
+    history.replaceState(history.state, '', url);
+  }
+
+  function rotateToken() {
+    if (lockerModal && lockerModal.classList.contains('open')) return;
+    const t = randomToken();
+    sessionStorage.setItem(TOKEN_KEY, t);
+    writeTokenToUrl(t);
+  }
+
+  function resolveToken() {
+    const url = new URL(location.href);
+    let t = url.searchParams.get('t');
+
+    if (isValidToken(t)) {
+      sessionStorage.setItem(TOKEN_KEY, t);
+      return t;
+    }
+
+    t = sessionStorage.getItem(TOKEN_KEY);
+    if (isValidToken(t)) {
+      writeTokenToUrl(t);
+      return t;
+    }
+
+    t = randomToken();
+    sessionStorage.setItem(TOKEN_KEY, t);
+    writeTokenToUrl(t);
+    return t;
+  }
+
+  function startTokenRotation() {
+    stopTokenRotation();
+    tokenTimer = setInterval(() => {
+      if (tokenPaused) return;
+      rotateToken();
+    }, TOKEN_ROTATE_MS);
+  }
+
+  function stopTokenRotation() {
+    if (tokenTimer) {
+      clearInterval(tokenTimer);
+      tokenTimer = null;
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    tokenPaused = document.hidden;
+    if (!document.hidden) rotateToken();
+  });
+
+  window.addEventListener('pagehide', stopTokenRotation);
+  window.addEventListener('beforeunload', stopTokenRotation);
 
   /* ─── PARSE DATA DO RAW ─── */
   function parseUpdateDate(html){
@@ -270,18 +354,25 @@
     if (e.key === 'Escape' && sidebar.classList.contains('open')) closeMenu();
   });
 
-  /* ─── DELEGATION ─── */
-  document.addEventListener('click', e => {
-    const tBtn = e.target.closest('[data-theme-set]');
-    if (tBtn) { applyTheme(tBtn.dataset.themeSet); return; }
-    const lBtn = e.target.closest('[data-lang-set]');
-    if (lBtn) { applyLang(lBtn.dataset.langSet); return; }
-    const vBtn = e.target.closest('[data-view]');
-    if (vBtn) { e.preventDefault(); switchView(vBtn.dataset.view); }
-  });
+  /* ─── ROUTER SEM RELOAD ─── */
+  function buildUrl(view) {
+    const url = new URL(location.href);
+    const t = currentToken() || resolveToken();
+    url.searchParams.set('t', t);
+    if (view && view !== 'social') url.searchParams.set('v', view);
+    else url.searchParams.delete('v');
+    return url;
+  }
 
-  /* ─── ROUTER ─── */
-  async function switchView(name){
+  function navigate(view, { push = true } = {}) {
+    if (!PAGES[view]) return;
+    if (push) {
+      history.pushState({ view }, '', buildUrl(view));
+    }
+    renderView(view);
+  }
+
+  async function renderView(name) {
     if (!PAGES[name]) return;
     closeMenu();
     closeModal();
@@ -312,6 +403,23 @@
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+
+  window.addEventListener('popstate', (e) => {
+    const view = (e.state && e.state.view) ||
+                 new URL(location.href).searchParams.get('v') ||
+                 'social';
+    renderView(view);
+  });
+
+  /* ─── DELEGATION ─── */
+  document.addEventListener('click', e => {
+    const tBtn = e.target.closest('[data-theme-set]');
+    if (tBtn) { applyTheme(tBtn.dataset.themeSet); return; }
+    const lBtn = e.target.closest('[data-lang-set]');
+    if (lBtn) { applyLang(lBtn.dataset.langSet); return; }
+    const vBtn = e.target.closest('[data-view]');
+    if (vBtn) { e.preventDefault(); navigate(vBtn.dataset.view); }
+  });
 
   /* ─── SOCIALS ─── */
   function renderSocials(){
@@ -391,7 +499,7 @@
     }
   }
 
-  /* ─── RAW LOADER (direto primeiro, proxy como fallback) ─── */
+  /* ─── RAW LOADER ─── */
   async function loadSites(){
     const loading = document.getElementById('sitesLoading');
     const error   = document.getElementById('sitesError');
@@ -408,7 +516,6 @@
     const url = RAW_URL + '?_=' + Date.now();
     let lastError = null;
 
-    // 1) DIRETO primeiro (gist raw já libera CORS)
     try {
       const res = await fetch(url, { method: 'GET', headers: { 'Accept': 'text/plain, */*' } });
       if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + res.statusText);
@@ -418,7 +525,6 @@
       return;
     } catch (e) { lastError = e; console.warn('[fetch direto] falhou:', e.message); }
 
-    // 2) PROXIES só se o direto falhar
     for (let i = 0; i < PROXIES.length; i++) {
       try {
         const res = await fetch(PROXIES[i](url), { method: 'GET', headers: { 'Accept': 'text/plain, */*' } });
@@ -461,7 +567,7 @@
       old.parentNode.replaceChild(ns, old);
     });
 
-    decryptAttrs(content);   // ← descriptografa links antes dos lockers
+    decryptAttrs(content);
     setupLockers();
   }
 
@@ -644,79 +750,82 @@
   });
 
   /* ─── INTRO ─── */
-function runIntro() {
-  const intro = document.getElementById('intro');
-  if (!intro) return;
+  function runIntro() {
+    const intro = document.getElementById('intro');
+    if (!intro) return;
 
-  const brand = intro.querySelector('.intro__brand');
-  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const brand = intro.querySelector('.intro__brand');
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  if (prefersReduced) {
-    intro.remove();
-    return;
+    if (prefersReduced) {
+      intro.remove();
+      return;
+    }
+
+    let finished = false;
+    const timers = [];
+
+    const cleanup = () => {
+      if (finished) return;
+      finished = true;
+      timers.forEach((id) => clearTimeout(id));
+      intro.removeEventListener('transitionend', onBrandEnd);
+      intro.remove();
+    };
+
+    const rafId = requestAnimationFrame(() => {
+      timers.push(
+        setTimeout(() => {
+          if (!brand) {
+            intro.classList.add('hide');
+            timers.push(setTimeout(cleanup, 950));
+            return;
+          }
+
+          brand.classList.add('move');
+
+          timers.push(
+            setTimeout(() => {
+              intro.classList.add('hide');
+            }, 850)
+          );
+        }, 950)
+      );
+    });
+
+    const onBrandEnd = (event) => {
+      if (event.target === intro && event.propertyName === 'opacity') {
+        cleanup();
+      }
+    };
+
+    intro.addEventListener('transitionend', onBrandEnd);
+    timers.push(setTimeout(cleanup, 3800));
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      cleanup();
+    };
   }
 
-  let finished = false;
-  const timers = [];
-
-  const cleanup = () => {
-    if (finished) return;
-    finished = true;
-    timers.forEach((id) => clearTimeout(id));
-    intro.removeEventListener('transitionend', onBrandEnd);
-    intro.remove();
-  };
-
-  // Dispara o movimento no próximo frame para garantir pintura inicial limpa
-  const rafId = requestAnimationFrame(() => {
-    timers.push(
-      setTimeout(() => {
-        if (!brand) {
-          intro.classList.add('hide');
-          timers.push(setTimeout(cleanup, 950));
-          return;
-        }
-
-        brand.classList.add('move');
-
-        // Começa o fade do fundo um pouco antes de o texto sumir por completo
-        timers.push(
-          setTimeout(() => {
-            intro.classList.add('hide');
-          }, 850)
-        );
-      }, 950)
-    );
-  });
-
-  const onBrandEnd = (event) => {
-    if (event.target === intro && event.propertyName === 'opacity') {
-      cleanup();
-    }
-  };
-
-  intro.addEventListener('transitionend', onBrandEnd);
-
-  // Fallback de segurança caso transitionend não dispare (ex.: aba inativa)
-  timers.push(setTimeout(cleanup, 3800));
-
-  // Opcional: retorna função de cancelamento caso você gerencie o ciclo de vida
-  return () => {
-    cancelAnimationFrame(rafId);
-    cleanup();
-  };
-}
-
   /* ─── INIT ─── */
-  async function init(){
+  async function init() {
     applyTheme(theme);
     applyLang(lang);
     runIntro();
-    await switchView('social');
+
+    resolveToken();
+    startTokenRotation();
+
+    const url = new URL(location.href);
+    const initialView = PAGES[url.searchParams.get('v')] ? url.searchParams.get('v') : 'social';
+
+    history.replaceState({ view: initialView }, '', buildUrl(initialView));
+    await renderView(initialView);
   }
   init();
 
-  console.log('%c Cleitongbr %c v6.3 ',
+  console.log('%c Cleitongbr %c v6.4 ',
     'background:#FF5826;color:#0B0B0B;padding:4px 12px;border-radius:4px 0 0 4px;font-weight:700;',
     'background:#0B0B0B;color:#D0F53A;padding:4px 12px;border-radius:0 4px 4px 0;font-family:monospace;');
   console.log('%c 🔐 encLink(url) e encLinks([urls]) disponíveis no console.',
